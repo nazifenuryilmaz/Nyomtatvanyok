@@ -1,0 +1,78 @@
+﻿@page "/admin"
+
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "Admin")]
+
+<PageTitle>Adminisztráció</PageTitle>
+
+<h1>Adminisztrátori felület</h1>
+
+<p>
+    Üdvözöllek az adminisztrátori felületen!
+    Válaszd ki a használni kívánt funkciót.
+</p>
+
+<div class="row g-3">
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <h4>Nyomtatványsablonok</h4>
+
+                <p>
+                    Új sablonok létrehozása, meglévő
+                    sablonok módosítása és törlése.
+                </p>
+
+                <a href="/admin/templates"
+                   class="btn btn-primary">
+                    Sablonok kezelése
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <h4>Jóváhagyás</h4>
+
+                <p>
+                    Kitöltött nyomtatványok megtekintése,
+                    jóváhagyása vagy elutasítása.
+                </p>
+
+                <a href="/admin/submissions/pending"
+                   class="btn btn-primary">
+                    Nyomtatványok kezelése
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+
+                <h4>Statisztikák</h4>
+
+                <p>
+                    Nyomtatványok állapotának és
+                    darabszámának vizuális megjelenítése.
+                </p>
+
+                <a href="/admin/statistics"
+                   class="btn btn-primary">
+                    Statisztikák megtekintése
+                </a>
+
+            </div>
+        </div>
+    </div>
+
+</div>

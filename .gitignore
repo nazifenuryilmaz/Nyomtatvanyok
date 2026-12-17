@@ -1,0 +1,18 @@
+# Build outputs and IDE files
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+*.mdf
+*.ldf
+*.db
+*.sqlite*
+.env
+.env.*
+secrets.json
+appsettings.Local.json

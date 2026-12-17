@@ -1,0 +1,65 @@
+﻿@page "/admin/templates/create"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Web.Components.Shared
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IFormTemplateService FormTemplateService
+@inject NavigationManager Navigation
+@inject ILogger<CreateFormTemplate> Logger
+
+<PageTitle>Új nyomtatványsablon</PageTitle>
+
+<h1>Új nyomtatványsablon létrehozása</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+<FormTemplateEditor Template="@formTemplate" OnSave="@SaveAsync" IsSaving="@isSaving" />
+
+@code {
+    private FormTemplate formTemplate = new FormTemplate { Name = "" };
+
+    private string? errorMessage;
+    private bool isSaving;
+
+    private async Task SaveAsync()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        isSaving = true;
+
+        try
+        {
+            await FormTemplateService.CreateAsync(formTemplate);
+
+            Navigation.NavigateTo("/admin/templates");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablon létrehozása sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablon mentése sikertelen.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

@@ -1,0 +1,83 @@
+﻿@page "/user/templates"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormTemplateService FormTemplateService
+@inject ILogger<AvailableTemplates> Logger
+
+<PageTitle>Elérhető nyomtatványok</PageTitle>
+
+<h1>Elérhető nyomtatványsablonok</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+else if (templates == null)
+{
+    <p>Betöltés...</p>
+}
+else if (!templates.Any())
+{
+    <p>Jelenleg nincs elérhető nyomtatványsablon.</p>
+}
+else
+{
+    <div class="row g-3">
+
+        @foreach (var template in templates)
+        {
+            <div class="col-md-6" @key="template.Id">
+                <div class="card h-100">
+                    <div class="card-body">
+
+                        <h4>@template.Name</h4>
+
+                        <p class="text-muted small">
+                            Verzió: @template.Version
+                        </p>
+
+                        <p>Azonosító: @template.Id</p>
+
+                        <a href="@($"/user/templates/fill/{template.Id}")"
+                           class="btn btn-primary">
+                            Kitöltés
+                        </a>
+
+                    </div>
+                </div>
+            </div>
+        }
+
+    </div>
+}
+
+<a href="/user" class="btn btn-secondary mt-3">
+    Vissza
+</a>
+
+@code {
+    private List<FormTemplate>? templates;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            templates = await FormTemplateService.GetActiveAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablonok betöltése sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablonok betöltése sikertelen.";
+        }
+    }
+}

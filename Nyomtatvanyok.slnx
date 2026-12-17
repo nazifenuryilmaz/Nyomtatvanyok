@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Nyomtatvanyok.Data/Nyomtatvanyok.Data.csproj" />
+  <Project Path="Nyomtatvanyok.Logic/Nyomtatvanyok.Logic.csproj" Id="f39d2443-7e02-4952-8356-dc1c6b90795d" />
+  <Project Path="Nyomtatvanyok.Tests/Nyomtatvanyok.Tests.csproj" Id="3cccdf5e-4b9c-4471-8db7-253639de4f22" />
+  <Project Path="Nyomtatvanyok.Web/Nyomtatvanyok.Web.csproj" />
+</Solution>

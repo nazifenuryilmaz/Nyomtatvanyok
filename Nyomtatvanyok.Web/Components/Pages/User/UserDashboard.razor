@@ -1,0 +1,75 @@
+﻿@page "/user"
+
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "User")]
+
+<PageTitle>Felhasználói felület</PageTitle>
+
+<h1>Felhasználói felület</h1>
+
+<p>Válaszd ki a használni kívánt funkciót!</p>
+
+<div class="row g-3">
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h4>Új nyomtatvány</h4>
+
+                <p>Nyomtatványsablon kiválasztása és kitöltése.</p>
+
+                <a href="/user/templates"
+                   class="btn btn-primary">
+                    Új nyomtatvány kitöltése
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h4>Saját nyomtatványaim</h4>
+
+                <p>Korábban kitöltött nyomtatványok és állapotuk.</p>
+
+                <a href="/user/submissions"
+                   class="btn btn-primary">
+                    Nyomtatványaim
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h4>Aláírásra váró nyomtatványok</h4>
+
+                <p>A hozzám rendelt nyomtatványok aláírása.</p>
+
+                <a href="/user/signatures/pending"
+                   class="btn btn-primary">
+                    Aláírásra várók
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h4>Aláírt nyomtatványok</h4>
+
+                <p>Az általam aláírt nyomtatványok megtekintése.</p>
+
+                <a href="/user/signatures/completed"
+                   class="btn btn-primary">
+                    Aláírt nyomtatványok
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>

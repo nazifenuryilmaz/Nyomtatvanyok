@@ -1,0 +1,116 @@
+﻿@page "/admin/templates/edit/{Id:int}"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Web.Components.Shared
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IFormTemplateService FormTemplateService
+@inject NavigationManager Navigation
+@inject ILogger<EditFormTemplate> Logger
+
+<PageTitle>Nyomtatványsablon módosítása</PageTitle>
+
+<h1>Nyomtatványsablon módosítása</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (formTemplate == null)
+{
+    <a href="/admin/templates"
+       class="btn btn-secondary">
+        Vissza
+    </a>
+}
+else
+{
+    <FormTemplateEditor Template="@formTemplate" OnSave="@SaveAsync" IsSaving="@isSaving" />
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private FormTemplate? formTemplate;
+    private string? errorMessage;
+    private bool isLoading = true;
+    private bool isSaving;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        formTemplate = null;
+
+        try
+        {
+            formTemplate =
+                await FormTemplateService.GetByIdAsync(Id);
+
+            if (formTemplate == null)
+            {
+                errorMessage =
+                    "A nyomtatványsablon nem található.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablon betöltése sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablon betöltése sikertelen.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (formTemplate == null || isSaving)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        isSaving = true;
+
+        try
+        {
+            await FormTemplateService.UpdateAsync(formTemplate);
+
+            Navigation.NavigateTo("/admin/templates");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablon módosítása sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablon módosítása sikertelen.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

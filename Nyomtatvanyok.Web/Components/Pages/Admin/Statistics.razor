@@ -1,0 +1,246 @@
+﻿@page "/admin/statistics"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Logic.Models
+@using System.Globalization
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IStatisticsService StatisticsService
+@inject ILogger<Statistics> Logger
+
+<PageTitle>Statisztikák</PageTitle>
+
+<h1>Statisztikák</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+else if (statusStatistics == null ||
+         templateStatistics == null)
+{
+    <p>Betöltés...</p>
+}
+else
+{
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5>Jóváhagyásra vár</h5>
+
+                    <h2 class="text-warning">
+                        @statusStatistics.PendingApproval
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5>Jóváhagyva</h5>
+
+                    <h2 class="text-success">
+                        @statusStatistics.Approved
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h5>Elutasítva</h5>
+
+                    <h2 class="text-danger">
+                        @statusStatistics.Rejected
+                    </h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+
+            <h3>Nyomtatványok állapot szerinti megoszlása</h3>
+
+            @if (statusStatistics.Total == 0)
+            {
+                <p>Még nincs feldolgozható statisztikai adat.</p>
+            }
+            else
+            {
+                <div class="pie-chart"
+                     style="@GetPieChartStyle()"
+                     aria-hidden="true">
+                </div>
+
+                <div class="chart-legend">
+
+                    <p>
+                        <span class="legend-color pending-color"></span>
+
+                        Jóváhagyásra vár:
+                        @statusStatistics.PendingApproval db
+                        (@GetPercentage(statusStatistics.PendingApproval).ToString("F1")%)
+                    </p>
+
+                    <p>
+                        <span class="legend-color approved-color"></span>
+
+                        Jóváhagyva:
+                        @statusStatistics.Approved db
+                        (@GetPercentage(statusStatistics.Approved).ToString("F1")%)
+                    </p>
+
+                    <p>
+                        <span class="legend-color rejected-color"></span>
+
+                        Elutasítva:
+                        @statusStatistics.Rejected db
+                        (@GetPercentage(statusStatistics.Rejected).ToString("F1")%)
+                    </p>
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+
+            <h3>Nyomtatványok száma sablononként</h3>
+
+            @if (!templateStatistics.Any())
+            {
+                <p>Még nincsenek nyomtatványsablonok.</p>
+            }
+            else
+            {
+                <div class="chart-scroll">
+
+                    <div class="bar-chart">
+
+                        @foreach (var item in templateStatistics)
+                        {
+                            <div class="bar-item">
+
+                                <div class="bar-track">
+
+                                    <div class="bar-column"
+                                         style="@GetBarStyle(item.SubmissionCount)">
+
+                                        <span class="bar-value">
+                                            @item.SubmissionCount
+                                        </span>
+
+                                    </div>
+
+                                </div>
+
+                                <div class="bar-label">
+                                    @item.TemplateName
+                                </div>
+
+                            </div>
+                        }
+
+                    </div>
+
+                </div>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    private StatusStatistics? statusStatistics;
+
+    private List<TemplateStatistics>? templateStatistics;
+
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            statusStatistics =
+                await StatisticsService.GetStatusStatisticsAsync();
+
+            templateStatistics =
+                await StatisticsService.GetTemplateStatisticsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Statisztikák betöltése sikertelen.");
+
+            errorMessage =
+                "A statisztikák betöltése sikertelen.";
+        }
+    }
+
+    private double GetPercentage(int count)
+    {
+        if (statusStatistics == null ||
+            statusStatistics.Total == 0)
+        {
+            return 0;
+        }
+
+        return (double)count / statusStatistics.Total * 100;
+    }
+
+    private string GetPieChartStyle()
+    {
+        if (statusStatistics == null ||
+            statusStatistics.Total == 0)
+        {
+            return "";
+        }
+
+        double pendingEnd =
+            GetPercentage(statusStatistics.PendingApproval);
+
+        double approvedEnd =
+            pendingEnd +
+            GetPercentage(statusStatistics.Approved);
+
+        string pending = pendingEnd.ToString(
+            "F6", CultureInfo.InvariantCulture);
+
+        string approved = approvedEnd.ToString(
+            "F6", CultureInfo.InvariantCulture);
+
+        return $"background: conic-gradient(" +
+               $"#ffc107 0% {pending}%, " +
+               $"#198754 {pending}% {approved}%, " +
+               $"#dc3545 {approved}% 100%);";
+    }
+
+    private string GetBarStyle(int count)
+    {
+        int maximum = templateStatistics?
+            .Select(t => t.SubmissionCount)
+            .DefaultIfEmpty(0)
+            .Max() ?? 0;
+
+        double percentage = maximum == 0
+            ? 0
+            : (double)count / maximum * 100;
+
+        string height = percentage.ToString(
+            "F2", CultureInfo.InvariantCulture);
+
+        return $"height: {height}%;";
+    }
+}

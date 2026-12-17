@@ -1,0 +1,213 @@
+﻿@page "/admin/templates"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IFormTemplateService FormTemplateService
+@inject ILogger<FormTemplates> Logger
+
+<PageTitle>Nyomtatványsablonok</PageTitle>
+
+<h1>Nyomtatványsablonok</h1>
+
+<a href="/admin/templates/create"
+   class="btn btn-primary mb-3">
+    Új nyomtatványsablon
+</a>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (successMessage != null)
+{
+    <div class="alert alert-success" role="status">
+        @successMessage
+    </div>
+}
+
+@if (templateToDelete != null)
+{
+    <div class="alert alert-warning">
+
+        <h5>Törlés megerősítése</h5>
+
+        <p>
+            Biztosan törölni szeretnéd a következő sablont?
+            <strong>@templateToDelete.Name</strong>
+        </p>
+
+        <button class="btn btn-danger"
+                disabled="@isDeleting"
+                @onclick="DeleteAsync">
+            Igen, törlés
+        </button>
+
+        <button class="btn btn-secondary"
+                disabled="@isDeleting"
+                @onclick="CancelDelete">
+            Mégse
+        </button>
+
+    </div>
+}
+
+@if (templates == null)
+{
+    @if (errorMessage == null)
+    {
+        <p>Betöltés...</p>
+    }
+}
+else if (!templates.Any())
+{
+    <p>Még nincsenek nyomtatványsablonok.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Azonosító</th>
+                    <th>Megnevezés</th>
+                    <th>Műveletek</th>
+                    <th>Verzió</th>
+                    <th>Állapot</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var template in templates)
+                {
+                    <tr @key="template.Id">
+
+                        <td>@template.Id</td>
+                        <td>@template.Name</td>
+                        <td>@template.Version</td>
+
+                        <td>
+                            @if (!template.IsArchived)
+                            {
+                                <a href="@($"/admin/templates/edit/{template.Id}")"
+                                   class="btn btn-warning btn-sm">
+                                    Módosítás
+                                </a>
+
+                                <button class="btn btn-danger btn-sm"
+                                        disabled="@isDeleting"
+                                        @onclick="() => ConfirmDelete(template)">
+                                    Törlés
+                                </button>
+                            }
+                        </td>
+
+                        <td>
+                            @if (template.IsArchived)
+                            {
+                                <span class="badge bg-secondary">
+                                    Archivált
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">
+                                    Aktív
+                                </span>
+                            }
+                        </td>
+
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<FormTemplate>? templates;
+    private FormTemplate? templateToDelete;
+
+    private string? errorMessage;
+    private string? successMessage;
+
+    private bool isDeleting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTemplatesAsync();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        try
+        {
+            templates = await FormTemplateService.GetAllAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablonok betöltése sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablonok betöltése sikertelen.";
+        }
+    }
+
+    private void ConfirmDelete(FormTemplate template)
+    {
+        errorMessage = null;
+        successMessage = null;
+        templateToDelete = template;
+    }
+
+    private void CancelDelete()
+    {
+        templateToDelete = null;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (templateToDelete == null || isDeleting)
+        {
+            return;
+        }
+
+        isDeleting = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            await FormTemplateService.DeleteAsync(
+                templateToDelete.Id);
+
+            templateToDelete = null;
+
+            successMessage =
+                "A nyomtatványsablon sikeresen törölve.";
+
+            await LoadTemplatesAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablon törlése sikertelen.");
+
+            errorMessage =
+                "A nyomtatványsablon törlése sikertelen.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+}

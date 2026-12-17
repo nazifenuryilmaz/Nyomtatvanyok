@@ -1,0 +1,86 @@
+﻿@page "/user/submissions"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Logic.Models
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormSubmissionService FormSubmissionService
+@inject ILogger<MySubmissions> Logger
+
+<PageTitle>Saját nyomtatványaim</PageTitle>
+
+<h1>Saját nyomtatványaim</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (submissions == null)
+{
+    <p>Betöltés...</p>
+}
+else if (!submissions.Any())
+{
+    <p>Még nem töltöttél ki nyomtatványt.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Azonosító</th>
+                    <th>Megnevezés</th>
+                    <th>Dátum (UTC)</th>
+                    <th>Állapot</th>
+                    <th>Művelet</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var submission in submissions)
+                {
+                    <tr>
+                        <td>@submission.Id</td>
+                        <td>@submission.FormTemplate.Name</td>
+                        <td>
+                            @submission.CreatedAt.ToString("yyyy.MM.dd.")
+                        </td>
+                        <td>@submission.Status.ToHungarian()</td>
+                        <td>
+                            <a href="@($"/user/submissions/{submission.Id}")"
+                               class="btn btn-primary btn-sm">
+                                Megtekintés
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<FormSubmission>? submissions;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            submissions =
+                await FormSubmissionService.GetMySubmissionsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "A saját nyomtatványok betöltése sikertelen.");
+
+            errorMessage =
+                "A nyomtatványok betöltése sikertelen.";
+        }
+    }
+}

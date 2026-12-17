@@ -1,0 +1,84 @@
+﻿.pie-chart {
+    width: 240px;
+    max-width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    margin: 30px auto;
+}
+
+.chart-legend {
+    max-width: 350px;
+    margin: 20px auto;
+}
+
+    .chart-legend p {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+.legend-color {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.pending-color {
+    background-color: #ffc107;
+}
+
+.approved-color {
+    background-color: #198754;
+}
+
+.rejected-color {
+    background-color: #dc3545;
+}
+
+.chart-scroll {
+    overflow-x: auto;
+}
+
+.bar-chart {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 40px 10px 10px;
+}
+
+.bar-item {
+    flex: 1 0 100px;
+    min-width: 100px;
+    text-align: center;
+}
+
+.bar-track {
+    height: 220px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    border-bottom: 1px solid #adb5bd;
+}
+
+.bar-column {
+    position: relative;
+    width: 60%;
+    background-color: #0d6efd;
+    border-radius: 6px 6px 0 0;
+}
+
+.bar-value {
+    position: absolute;
+    top: -25px;
+    left: 0;
+    right: 0;
+    font-weight: bold;
+}
+
+.bar-label {
+    margin-top: 12px;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}

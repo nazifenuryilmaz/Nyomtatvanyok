@@ -1,0 +1,347 @@
+﻿@page "/user/templates/fill/{Id:int}"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Logic.Models
+@using FieldType = Nyomtatvanyok.Data.Enums.FieldType
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormTemplateService FormTemplateService
+@inject IFormSubmissionService FormSubmissionService
+@inject NavigationManager Navigation
+@inject ILogger<FillFormTemplate> Logger
+
+<PageTitle>Nyomtatvány kitöltése</PageTitle>
+
+<h1>Nyomtatvány kitöltése</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (template != null)
+{
+    <h3>@template.Name</h3>
+
+    <EditForm Model="@input" OnValidSubmit="@SaveAsync">
+
+        <fieldset disabled="@isSaving">
+
+            @foreach (var field in template.Fields.OrderBy(f => f.Id))
+            {
+                <div class="card mb-3" @key="field.Id">
+                    <div class="card-body">
+
+                        <h5>
+                            @field.Label
+
+                            @if (field.IsRequired)
+                            {
+                                <span class="text-danger">*</span>
+                            }
+                        </h5>
+
+                        @if (!string.IsNullOrWhiteSpace(field.Description))
+                        {
+                            <p class="text-muted">
+                                @field.Description
+                            </p>
+                        }
+
+                        @switch (field.Type)
+                        {
+                            case FieldType.Text:
+
+                                <input type="text"
+                                       class="form-control"
+                                       aria-label="@field.Label"
+                                       value="@input.Values[field.Id]"
+                                       @onchange="e => SetValue(field.Id, e)" />
+
+                                break;
+
+                            case FieldType.Date:
+
+                                <input type="date"
+                                       class="form-control"
+                                       aria-label="@field.Label"
+                                       value="@input.Values[field.Id]"
+                                       @onchange="e => SetValue(field.Id, e)" />
+
+                                break;
+
+                            case FieldType.Radio:
+
+                                @foreach (var option in field.Options)
+                                {
+                                    <div class="form-check">
+                                        <label class="form-check-label">
+
+                                            <input type="radio"
+                                                   class="form-check-input"
+                                                   name="@($"field-{field.Id}")"
+                                                   checked="@(input.Values[field.Id] == option.Id.ToString())"
+                                                   @onchange="() => SelectRadio(field.Id, option.Id)" />
+
+                                            @option.Text
+
+                                        </label>
+                                    </div>
+                                }
+
+                                break;
+
+                            case FieldType.Checkbox:
+
+                                @if (field.Options.Count == 0)
+                                {
+                                    <label class="form-check-label">
+
+                                        <input type="checkbox"
+                                               class="form-check-input"
+                                               checked="@(input.Values[field.Id] == "True")"
+                                               @onchange="e => SetCheckbox(field.Id, e)" />
+
+                                        Igen
+
+                                    </label>
+                                }
+                                else
+                                {
+                                    @foreach (var option in field.Options)
+                                    {
+                                        <div class="form-check">
+                                            <label class="form-check-label">
+
+                                                <input type="checkbox"
+                                                       class="form-check-input"
+                                                       checked="@IsOptionSelected(field.Id, option.Id)"
+                                                       @onchange="e => ToggleOption(field.Id, option.Id, e)" />
+
+                                                @option.Text
+
+                                            </label>
+                                        </div>
+                                    }
+                                }
+
+                                break;
+
+                            case FieldType.Signature:
+
+                                <select class="form-select"
+                                        aria-label="@field.Label"
+                                        value="@input.Signers[field.Id]"
+                                        @onchange="e => SetSigner(field.Id, e)">
+
+                                    <option value="">
+                                        Válassz aláírót!
+                                    </option>
+
+                                    @foreach (var user in signers)
+                                    {
+                                        <option value="@user.Id">
+                                            @user.Name
+                                        </option>
+                                    }
+
+                                </select>
+
+                                break;
+                        }
+
+                    </div>
+                </div>
+            }
+
+            <button type="submit"
+                    class="btn btn-primary"
+                    disabled="@isSaving">
+                Nyomtatvány beküldése
+            </button>
+
+            <a href="/user/templates"
+               class="btn btn-secondary">
+                Mégse
+            </a>
+
+        </fieldset>
+
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private FormTemplate? template;
+
+    private FormSubmissionInput input = new();
+
+    private List<UserOption> signers = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        template = null;
+
+        try
+        {
+            template =
+                await FormTemplateService.GetByIdAsync(Id);
+
+            if (template == null || template.IsArchived)
+            {
+                template = null;
+
+                errorMessage =
+                    "A nyomtatványsablon nem található vagy már nem aktív.";
+
+                return;
+            }
+
+            signers =
+                await FormSubmissionService.GetAvailableSignersAsync();
+
+            input = new FormSubmissionInput
+            {
+                TemplateId = Id
+            };
+
+            foreach (var field in template.Fields)
+            {
+                if (field.Type == FieldType.Signature)
+                {
+                    input.Signers[field.Id] = "";
+                }
+                else
+                {
+                    input.Values[field.Id] =
+                        field.Type == FieldType.Checkbox &&
+                        field.Options.Count == 0
+                            ? "False"
+                            : "";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sablon betöltése sikertelen.");
+
+            template = null;
+            errorMessage = "A sablon betöltése sikertelen.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SetValue(int fieldId, ChangeEventArgs e)
+    {
+        input.Values[fieldId] = e.Value?.ToString();
+    }
+
+    private void SetSigner(int fieldId, ChangeEventArgs e)
+    {
+        input.Signers[fieldId] = e.Value?.ToString() ?? "";
+    }
+
+    private void SelectRadio(int fieldId, int optionId)
+    {
+        input.Values[fieldId] = optionId.ToString();
+    }
+
+    private void SetCheckbox(int fieldId, ChangeEventArgs e)
+    {
+        input.Values[fieldId] =
+            (e.Value is bool selected && selected).ToString();
+    }
+
+    private bool IsOptionSelected(int fieldId, int optionId)
+    {
+        return GetSelectedOptions(fieldId)
+            .Contains(optionId.ToString());
+    }
+
+    private List<string> GetSelectedOptions(int fieldId)
+    {
+        return (input.Values[fieldId] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .ToList();
+    }
+
+    private void ToggleOption(
+        int fieldId, int optionId, ChangeEventArgs e)
+    {
+        var selected = GetSelectedOptions(fieldId);
+
+        string id = optionId.ToString();
+
+        if (e.Value is bool isChecked && isChecked)
+        {
+            if (!selected.Contains(id))
+            {
+                selected.Add(id);
+            }
+        }
+        else
+        {
+            selected.Remove(id);
+        }
+
+        input.Values[fieldId] = string.Join(",", selected);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (isSaving)
+        {
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = null;
+
+        try
+        {
+            await FormSubmissionService.CreateSubmissionAsync(input);
+
+            Navigation.NavigateTo("/user/submissions");
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Nyomtatvány mentése sikertelen.");
+
+            errorMessage =
+                "A nyomtatvány mentése sikertelen.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

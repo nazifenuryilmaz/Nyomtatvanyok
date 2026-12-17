@@ -1,0 +1,285 @@
+﻿@page "/user/submissions/{Id:int}"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Data.Enums
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Logic.Models
+@using FieldType = Nyomtatvanyok.Data.Enums.FieldType
+@using Microsoft.JSInterop
+@using Nyomtatvanyok.Logic.Helpers
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormSubmissionService FormSubmissionService
+@inject ICurrentUserService CurrentUser
+@inject IJSRuntime JS
+@inject ILogger<UserSubmissionDetails> Logger
+
+<PageTitle>Nyomtatvány részletei</PageTitle>
+
+<h1>Nyomtatvány részletei</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (successMessage != null)
+{
+    <div class="alert alert-success">
+        @successMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (submission != null)
+{
+    <h3>@submission.FormTemplate.Name</h3>
+
+    <p>
+        <strong>Állapot:</strong>
+        @submission.Status.ToHungarian()
+    </p>
+
+    @foreach (var field in submission.FormTemplate.Fields.OrderBy(f => f.Id))
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+
+                <h5>@field.Label</h5>
+
+                @if (field.Type == FieldType.Signature)
+                {
+                    var signature = submission.Signatures
+                        .FirstOrDefault(s => s.FormFieldId == field.Id);
+
+                    @if (signature == null)
+                    {
+                        <p>Nincs hozzárendelt aláíró.</p>
+                    }
+                    else
+                    {
+                        @if (signature.SignedAt.HasValue)
+                        {
+                            <p class="text-success">
+                                Aláírva:
+                                @signature.SignedAt.Value.ToString("yyyy.MM.dd. HH:mm")
+                                UTC
+                            </p>
+                        }
+                        else
+                        {
+                            <p>Még nincs aláírva.</p>
+                        }
+
+                        @if (signature.UserId == currentUserId &&
+                             CanModifySignature())
+                        {
+                            @if (signature.SignedAt.HasValue)
+                            {
+                                <button class="btn btn-outline-danger"
+                                        disabled="@isProcessing"
+                                        @onclick="() => ChangeSignatureAsync(signature.Id, false)">
+                                    Aláírás visszavonása
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-success"
+                                        disabled="@isProcessing"
+                                        @onclick="() => ChangeSignatureAsync(signature.Id, true)">
+                                    Aláírás
+                                </button>
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    <p>@GetFieldValue(field)</p>
+                }
+
+            </div>
+        </div>
+    }
+
+    @if (submission.UserId == currentUserId)
+    {
+        <button class="btn btn-primary"
+                disabled="@isProcessing"
+                @onclick="ExportAsync">
+            XML-export
+        </button>
+    }
+}
+
+<a href="/user" class="btn btn-secondary mt-3">
+    Vissza
+</a>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private FormSubmission? submission;
+
+    private string currentUserId = "";
+
+    private string? errorMessage;
+    private string? successMessage;
+
+    private bool isLoading = true;
+    private bool isProcessing;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        errorMessage = null;
+        successMessage = null;
+
+        await LoadSubmissionAsync();
+    }
+
+    private async Task LoadSubmissionAsync()
+    {
+        isLoading = true;
+        submission = null;
+
+        try
+        {
+            currentUserId =
+                await CurrentUser.GetUserIdAsync();
+
+            submission =
+                await FormSubmissionService
+                    .GetAccessibleSubmissionAsync(Id);
+
+            if (submission == null)
+            {
+                errorMessage =
+                    "A nyomtatvány nem található vagy nem elérhető.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Betöltési hiba.");
+
+            errorMessage =
+                "A nyomtatvány betöltése sikertelen.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private bool CanModifySignature()
+    {
+        return submission?.Status ==
+                   FormStatus.WaitingForSignatures ||
+               submission?.Status ==
+                   FormStatus.PendingApproval;
+    }
+
+    private string GetFieldValue(FormField field)
+    {
+        var value = submission?.Values
+            .FirstOrDefault(v =>
+                v.FormFieldId == field.Id)
+            ?.Value;
+
+        string formatted =
+            FieldValueFormatter.Format(field, value);
+
+        return string.IsNullOrWhiteSpace(formatted)
+            ? "Nincs kitöltve"
+            : formatted;
+    }
+
+    private async Task ChangeSignatureAsync(
+        int signatureId, bool sign)
+    {
+        if (isProcessing)
+        {
+            return;
+        }
+
+        isProcessing = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            if (sign)
+            {
+                await FormSubmissionService.SignAsync(signatureId);
+            }
+            else
+            {
+                await FormSubmissionService
+                    .RemoveSignatureAsync(signatureId);
+            }
+
+            await LoadSubmissionAsync();
+
+            if (errorMessage == null)
+            {
+                successMessage = sign
+                    ? "Sikeres aláírás."
+                    : "Az aláírás visszavonva.";
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Aláírási hiba.");
+
+            errorMessage =
+                "A művelet végrehajtása sikertelen.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        if (isProcessing)
+        {
+            return;
+        }
+
+        isProcessing = true;
+        errorMessage = null;
+
+        try
+        {
+            string xml =
+                await FormSubmissionService.ExportXmlAsync(Id);
+
+            await JS.InvokeVoidAsync(
+                "downloadXml",
+                $"nyomtatvany-{Id}.xml",
+                xml);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "XML-export hiba.");
+
+            errorMessage = "Az XML-export sikertelen.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

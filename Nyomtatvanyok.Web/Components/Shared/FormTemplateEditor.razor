@@ -1,0 +1,213 @@
+﻿@using Nyomtatvanyok.Data.Models
+@using FieldType = Nyomtatvanyok.Data.Enums.FieldType
+
+<EditForm Model="@Template"
+          OnValidSubmit="@HandleSubmitAsync">
+
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <fieldset disabled="@IsSaving">
+
+        <div class="mb-3">
+            <label for="templateName" class="form-label">
+                Nyomtatványsablon neve
+            </label>
+
+            <InputText id="templateName"
+                       class="form-control"
+                       @bind-Value="Template.Name" />
+        </div>
+
+        <hr />
+
+        <h3>Nyomtatvány mezői</h3>
+
+        @foreach (var field in Template.Fields)
+        {
+            <div class="card mb-3" @key="field">
+                <div class="card-body">
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Mező megnevezése
+
+                            <InputText class="form-control"
+                                       @bind-Value="field.Label" />
+                        </label>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Mező leírása
+
+                            <InputTextArea class="form-control"
+                                           @bind-Value="field.Description" />
+                        </label>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Mezőtípus
+
+                            <InputSelect class="form-select"
+                                         @bind-Value="field.Type"
+                                         @bind-Value:after="() => OnFieldTypeChanged(field)">
+
+                                @foreach (var type in Enum.GetValues<FieldType>())
+                                {
+                                    <option value="@type">
+                                        @type
+                                    </option>
+                                }
+
+                            </InputSelect>
+                        </label>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <label class="form-check-label">
+
+                            <InputCheckbox class="form-check-input"
+                                           @bind-Value="field.IsRequired" />
+
+                            Kötelező mező
+                        </label>
+                    </div>
+
+                    @if (field.Type == FieldType.Radio ||
+                         field.Type == FieldType.Checkbox)
+                    {
+                        <div class="mb-3">
+
+                            <h5>Válaszlehetőségek</h5>
+
+                            @foreach (var option in field.Options)
+                            {
+                                <div class="input-group mb-2"
+                                     @key="option">
+
+                                    <InputText class="form-control"
+                                               aria-label="Válaszlehetőség"
+                                               placeholder="Válaszlehetőség"
+                                               @bind-Value="option.Text" />
+
+                                    <button type="button"
+                                            class="btn btn-outline-danger"
+                                            @onclick="() => RemoveOption(field, option)">
+                                        Törlés
+                                    </button>
+
+                                </div>
+                            }
+
+                            <button type="button"
+                                    class="btn btn-outline-primary"
+                                    @onclick="() => AddOption(field)">
+                                + Válaszlehetőség hozzáadása
+                            </button>
+
+                        </div>
+                    }
+
+                    <button type="button"
+                            class="btn btn-outline-danger"
+                            @onclick="() => RemoveField(field)">
+                        Mező törlése
+                    </button>
+
+                </div>
+            </div>
+        }
+
+        <button type="button"
+                class="btn btn-outline-primary mb-3"
+                @onclick="AddField">
+            + Új mező hozzáadása
+        </button>
+
+        <hr />
+
+        <button type="submit"
+                class="btn btn-primary"
+                disabled="@IsSaving">
+
+            @(IsSaving ? "Mentés folyamatban..." : "Mentés")
+
+        </button>
+
+        <a href="/admin/templates"
+           class="btn btn-secondary">
+            Mégse
+        </a>
+
+    </fieldset>
+
+</EditForm>
+
+@code {
+    [Parameter]
+    [EditorRequired]
+    public FormTemplate Template { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnSave { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (!IsSaving)
+        {
+            await OnSave.InvokeAsync();
+        }
+    }
+
+    private void AddField()
+    {
+        var field = new FormField
+        {
+            Label = "",
+            Description = "",
+            Type = FieldType.Text,
+            IsRequired = false,
+            FormTemplateId = Template.Id,
+            FormTemplate = Template
+        };
+
+        Template.Fields.Add(field);
+    }
+
+    private void RemoveField(FormField field)
+    {
+        Template.Fields.Remove(field);
+    }
+
+    private void AddOption(FormField field)
+    {
+        var option = new FieldOption
+        {
+            Text = "",
+            FormFieldId = field.Id,
+            FormField = field
+        };
+
+        field.Options.Add(option);
+    }
+
+    private void RemoveOption(
+        FormField field, FieldOption option)
+    {
+        field.Options.Remove(option);
+    }
+
+    private void OnFieldTypeChanged(FormField field)
+    {
+        if (field.Type != FieldType.Radio &&
+            field.Type != FieldType.Checkbox)
+        {
+            field.Options.Clear();
+        }
+    }
+}

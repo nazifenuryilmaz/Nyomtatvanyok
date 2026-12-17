@@ -1,0 +1,279 @@
+﻿@page "/admin/submissions/{Id:int}"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+@using FieldType = Nyomtatvanyok.Data.Enums.FieldType
+@using Nyomtatvanyok.Logic.Helpers
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject IFormSubmissionService FormSubmissionService
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Navigation
+@inject ILogger<SubmissionDetails> Logger
+
+<PageTitle>Nyomtatvány megtekintése</PageTitle>
+
+<h1>Nyomtatvány megtekintése</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Betöltés...</p>
+}
+else if (submission != null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+
+            <h3>@submission.FormTemplate.Name</h3>
+
+            <p>
+                <strong>Azonosító:</strong>
+                @submission.Id
+            </p>
+
+            <p>
+                <strong>Kitöltő:</strong>
+                @GetUserName(submission.UserId)
+            </p>
+
+            <p>
+                <strong>Létrehozás dátuma (UTC):</strong>
+                @submission.CreatedAt.ToString("yyyy.MM.dd. HH:mm")
+            </p>
+
+            <p>
+                <strong>Állapot:</strong>
+                Jóváhagyásra vár
+            </p>
+
+        </div>
+    </div>
+
+    <h3>Kitöltött mezők</h3>
+
+    @foreach (var field in submission.FormTemplate.Fields
+        .OrderBy(f => f.Id))
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+
+                <h5>@field.Label</h5>
+
+                @if (!string.IsNullOrWhiteSpace(field.Description))
+                {
+                    <p class="text-muted">
+                        @field.Description
+                    </p>
+                }
+
+                @if (field.Type == FieldType.Signature)
+                {
+                    var signature = submission.Signatures
+                        .FirstOrDefault(s => s.FormFieldId == field.Id);
+
+                    @if (signature == null)
+                    {
+                        <p>Nincs hozzárendelt aláíró.</p>
+                    }
+                    else
+                    {
+                        <p>
+                            <strong>Aláíró:</strong>
+                            @GetUserName(signature.UserId)
+                        </p>
+
+                        @if (signature.SignedAt.HasValue)
+                        {
+                            <p class="text-success">
+                                Aláírva:
+                                @signature.SignedAt.Value.ToString("yyyy.MM.dd. HH:mm")
+                                UTC
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="text-danger">
+                                Még nincs aláírva.
+                            </p>
+                        }
+                    }
+                }
+                else
+                {
+                    <p>@GetFieldValue(field)</p>
+                }
+
+            </div>
+        </div>
+    }
+
+    <div class="mb-3">
+
+        <button class="btn btn-success"
+                disabled="@isProcessing"
+                @onclick="ApproveAsync">
+            Jóváhagyás
+        </button>
+
+        <button class="btn btn-danger"
+                disabled="@isProcessing"
+                @onclick="RejectAsync">
+            Elutasítás
+        </button>
+
+        <a href="/admin/submissions/pending"
+           class="btn btn-secondary">
+            Vissza
+        </a>
+
+    </div>
+}
+else
+{
+    <a href="/admin/submissions/pending"
+       class="btn btn-secondary">
+        Vissza
+    </a>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private FormSubmission? submission;
+
+    private Dictionary<string, string> userNames = new();
+
+    private string? errorMessage;
+    private bool isLoading = true;
+    private bool isProcessing;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        submission = null;
+        userNames.Clear();
+
+        try
+        {
+            submission =
+                await FormSubmissionService.GetPendingByIdAsync(Id);
+
+            if (submission == null)
+            {
+                errorMessage =
+                    "A nyomtatvány nem található, vagy nem vár jóváhagyásra.";
+
+                return;
+            }
+
+            var userIds = submission.Signatures
+                .Select(s => s.UserId)
+                .Append(submission.UserId)
+                .Distinct();
+
+            foreach (var userId in userIds)
+            {
+                var user = await UserManager.FindByIdAsync(userId);
+
+                userNames[userId] =
+                    user?.Email ?? user?.UserName ?? userId;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Nyomtatvány betöltése sikertelen.");
+
+            submission = null;
+
+            errorMessage =
+                "A nyomtatvány betöltése sikertelen.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string GetUserName(string userId)
+    {
+        return userNames.TryGetValue(userId, out var name)
+            ? name
+            : userId;
+    }
+
+    private string GetFieldValue(FormField field)
+    {
+        var value = submission?.Values
+            .FirstOrDefault(v =>
+                v.FormFieldId == field.Id)
+            ?.Value;
+
+        string formatted = FieldValueFormatter.Format(field, value);
+
+        return string.IsNullOrWhiteSpace(formatted)
+            ? "Nincs kitöltve"
+            : formatted;
+    }
+
+    private async Task ApproveAsync()
+    {
+        await ProcessAsync(true);
+    }
+
+    private async Task RejectAsync()
+    {
+        await ProcessAsync(false);
+    }
+
+    private async Task ProcessAsync(bool approve)
+    {
+        if (submission == null || isProcessing)
+        {
+            return;
+        }
+
+        isProcessing = true;
+        errorMessage = null;
+
+        try
+        {
+            if (approve)
+            {
+                await FormSubmissionService.ApproveAsync(Id);
+            }
+            else
+            {
+                await FormSubmissionService.RejectAsync(Id);
+            }
+
+            Navigation.NavigateTo("/admin/submissions/pending");
+        }
+        catch (InvalidOperationException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Nyomtatvány feldolgozása sikertelen.");
+
+            errorMessage =
+                "A művelet végrehajtása sikertelen.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+}

@@ -1,0 +1,74 @@
+﻿@page "/user/signatures/pending"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Logic.Interfaces
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormSubmissionService FormSubmissionService
+
+<PageTitle>Aláírásra váró nyomtatványok</PageTitle>
+
+<h1>Aláírásra váró nyomtatványok</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (submissions == null)
+{
+    <p>Betöltés...</p>
+}
+else if (!submissions.Any())
+{
+    <p>Nincs aláírásra váró nyomtatvány.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Azonosító</th>
+                    <th>Megnevezés</th>
+                    <th>Művelet</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var submission in submissions)
+                {
+                    <tr>
+                        <td>@submission.Id</td>
+                        <td>@submission.FormTemplate.Name</td>
+                        <td>
+                            <a href="@($"/user/submissions/{submission.Id}")"
+                               class="btn btn-primary btn-sm">
+                                Megtekintés és aláírás
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<FormSubmission>? submissions;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            submissions =
+                await FormSubmissionService.GetPendingSignaturesAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage =
+                "A nyomtatványok betöltése sikertelen.";
+        }
+    }
+}

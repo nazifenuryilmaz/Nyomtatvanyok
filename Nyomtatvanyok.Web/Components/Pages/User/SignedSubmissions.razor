@@ -1,0 +1,92 @@
+﻿@page "/user/signatures/completed"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nyomtatvanyok.Data.Models
+@using Nyomtatvanyok.Data.Enums
+@using Nyomtatvanyok.Logic.Interfaces
+@using Nyomtatvanyok.Logic.Models
+
+@attribute [Authorize(Roles = "User")]
+
+@inject IFormSubmissionService FormSubmissionService
+
+<PageTitle>Aláírt nyomtatványok</PageTitle>
+
+<h1>Aláírt nyomtatványok</h1>
+
+<label class="form-check-label mb-3">
+    <input type="checkbox"
+           class="form-check-input"
+           @bind="approvedOnly" />
+
+    Csak jóváhagyott nyomtatványok
+</label>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (submissions == null)
+{
+    <p>Betöltés...</p>
+}
+else if (!FilteredSubmissions.Any())
+{
+    <p>Nincs megjeleníthető nyomtatvány.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Azonosító</th>
+                    <th>Megnevezés</th>
+                    <th>Állapot</th>
+                    <th>Művelet</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var submission in FilteredSubmissions)
+                {
+                    <tr>
+                        <td>@submission.Id</td>
+                        <td>@submission.FormTemplate.Name</td>
+                        <td>@submission.Status.ToHungarian()</td>
+                        <td>
+                            <a href="@($"/user/submissions/{submission.Id}")"
+                               class="btn btn-primary btn-sm">
+                                Megtekintés
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<FormSubmission>? submissions;
+    private string? errorMessage;
+    private bool approvedOnly;
+
+    private IEnumerable<FormSubmission> FilteredSubmissions =>
+        (submissions ?? new List<FormSubmission>())
+        .Where(s => !approvedOnly ||
+                    s.Status == FormStatus.Approved);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            submissions =
+                await FormSubmissionService.GetSignedSubmissionsAsync();
+        }
+        catch (Exception)
+        {
+            errorMessage =
+                "A nyomtatványok betöltése sikertelen.";
+        }
+    }
+}
